@@ -1,0 +1,74 @@
+ELIXIR CHEATSHEET
+=================
+
+RUNNING
+-------
+elixir day_01.exs            run a script
+System.argv()                command-line args as a list of strings
+__DIR__                      directory of the current file
+Path.join(__DIR__, "input.txt")
+
+FILES / IO
+----------
+File.read!(path)             whole file as one string (raises on error)
+File.stream!(path)           lazy stream of lines
+File.exists?(path)
+IO.inspect(x, label: "test") print any value, returns x (works mid-pipeline)
+
+STRINGS
+-------
+"""                          heredoc, multi-line string
+String.split(s, "\n", trim: true)     trim: true drops empty strings
+String.split(s, ~r/\s+/, trim: true)  split on a regex
+String.trim(s)
+String.to_integer("42")      #=> 42
+
+PIPE
+----
+x |> f(a)                    same as f(x, a); passes x as the FIRST argument
+
+ENUM
+----
+Enum.frequencies(list)       %{value => count}
+Enum.sort_by(enum, mapper, :asc | :desc)   always returns a list
+Enum.take(list, 3)           first 3
+Enum.map(list, fun)
+Enum.product(list)           multiply all
+
+sort_by notes:
+  a map enumerates as {key, value} tuples
+  Enum.sort_by(map, fn {_k, v} -> v end, :desc)   sort by value
+  tuple key {v, k} = sort by v, tie-break on k
+  :desc applies to the whole key; for mixed directions negate: {-v, k}
+
+TUPLES
+------
+elem({:a, 5}, 0)  #=> :a     zero-based
+elem({:a, 5}, 1)  #=> 5
+
+ANONYMOUS FUNCTIONS
+-------------------
+fn x -> x + 1 end
+fn {_k, v} -> v end          pattern match in the argument
+add.(1, 2)                   calling one needs the dot
+&(&1 + 1)                    shorthand, &1 = first arg, &2 = second
+&elem(&1, 1)                 same as fn x -> elem(x, 1) end
+&String.length/1             capture a named function by name/arity
+
+ATOMS
+-----
+:desc, :ok, :error           a value that is its own name, no declaration
+                             used instead of enums; matched by pattern matching
+true, false, nil             are atoms (:true, :false, :nil)
+Enum                         module names are atoms (:"Elixir.Enum")
+{:ok, value} / {:error, why} tagged result convention
+[trim: true]                 keyword list = [{:trim, true}]
+never String.to_atom/1 on untrusted input (atoms are never garbage collected)
+
+CONTROL FLOW
+------------
+case x do
+  [] -> ...
+  [path] -> ...
+end
+if cond, do: a, else: b      one-line form

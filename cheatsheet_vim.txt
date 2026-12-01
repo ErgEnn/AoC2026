@@ -1,0 +1,6 @@
+VIM / VS CODE CHEATSHEET
+========================
+
+CUSTOM
+------
+<leader> r        run the current file in elixir
