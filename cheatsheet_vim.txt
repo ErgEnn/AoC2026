@@ -4,3 +4,16 @@ VIM / VS CODE CHEATSHEET
 CUSTOM
 ------
 <leader> r        run the current file in elixir
+
+WHOLE FILE
+----------
+ggVG              select all (gg top, V line-visual, G bottom)
+ggdG              delete all
+ggyG  or  :%y     yank all
+ggVGp             replace all with what you yanked/copied
+
+DUPLICATE
+---------
+yyp               duplicate the current line (5p instead of p = 5 copies)
+V{motion}y 5P     duplicate selected lines 5 times (cursor lands on top after y)
+v{motion}y 5p     same for a selection inside a line (5P = insert before cursor)

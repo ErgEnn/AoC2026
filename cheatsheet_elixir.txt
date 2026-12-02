@@ -22,10 +22,38 @@ String.split(s, "\n", trim: true)     trim: true drops empty strings
 String.split(s, ~r/\s+/, trim: true)  split on a regex
 String.trim(s)
 String.to_integer("42")      #=> 42
+String.graphemes("rob")      #=> ["r", "o", "b"]  chars as 1-letter strings
+
+MATH
+----
+div(7, 2)  #=> 3             integer division (/ always gives a float)
+rem(-1, 6)  #=> -1           remainder, takes the sign of the left side
+Integer.mod(-1, 6)  #=> 5    true modulo, never negative: use for wrap-around
+
+MAPS
+----
+m = %{"r" => 0, "o" => 1}    literal with string keys
+m["r"]  #=> 0                nil if the key is missing
+Map.fetch!(m, "r")           same, but raises if missing
+Map.get(m, "x", 0)           value, or the default (0) if the key is missing
+Map.has_key?(m, "x")         true/false
+{k, m[k]}                    key-value pair: no built-in, just build the tuple
+Map.take(m, ["r", "o"])      sub-map with only those keys
+Map.pop(m, "r")              {value, map_without_r}; Map.pop(m, "r", 0) for a default
+Map.update!(m, "r", &(&1 - 1))   new map with that value changed (m itself untouched)
+Map.update(m, "r", 1, &(&1 + 1)) no !: missing key gets the default (1) instead
+  naming: f! raises on failure; plain f returns {:ok, v} / :error / nil / a default
+  naming: f? returns true/false (File.exists?)
+Map.delete(m, "r")          new map without the key
+Map.keys(m)                  list of keys
+map_size(m)                  number of entries
 
 PIPE
 ----
 x |> f(a)                    same as f(x, a); passes x as the FIRST argument
+x |> then(fn v -> g(a, v, v) end)   name the piped value: any position, any number of uses
+x |> then(&g(a, &1))         same with capture shorthand
+x |> tap(fn v -> IO.puts(v) end)    side effect only; passes x on unchanged
 
 ENUM
 ----
@@ -34,6 +62,18 @@ Enum.sort_by(enum, mapper, :asc | :desc)   always returns a list
 Enum.take(list, 3)           first 3
 Enum.map(list, fun)
 Enum.product(list)           multiply all
+Enum.sum(list)               add all
+Enum.reduce(list, acc0, fn x, acc -> new_acc end)   fold; carries state along
+  acc can be a tuple: fn x, {pos, total} -> {x, total + 1} end
+Enum.reduce(1..n, acc0, fn _, acc -> ... end)      "repeat n times" with state
+1..5                         range, both ends included; enumerable like a list
+length(list)                 number of elements (String.length(s) for strings)
+Enum.max_by(enum, fun)       the ELEMENT with the biggest fun(element) (also min_by)
+Enum.filter(enum, fun)       keep elements where fun is truthy (Enum.reject = opposite)
+Enum.zip(a, b)              pair up: [{a1, b1}, {a2, b2}, ...], stops at shorter
+[0 | list]                   prepend; zip([0 | list], list) = {previous, current}
+list ++ [x]                  append; copies the whole list, slow inside a loop
+  in a loop: prepend with [x | acc], then Enum.reverse(acc) once at the end
 
 sort_by notes:
   a map enumerates as {key, value} tuples
@@ -72,3 +112,7 @@ case x do
   [path] -> ...
 end
 if cond, do: a, else: b      one-line form
+for x <- list, do: f(x)      loop over a list; returns a list of the results
+x = if cond do a else b end  if RETURNS a value; without else it gives nil
+  rebinding x inside if/case/fn makes a new x that dies at `end`;
+  the outer x is unchanged, so always bind the result of the block instead
