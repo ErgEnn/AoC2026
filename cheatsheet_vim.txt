@@ -3,7 +3,8 @@ VIM / VS CODE CHEATSHEET
 
 CUSTOM
 ------
-<leader> r        run the current file in elixir
+F5                same as <leader> r, works without the Vim extension (keybindings.json)
+<leader> r        save, then run the .exs next to the current file (works from day_NN.ex too)
 
 WHOLE FILE
 ----------
@@ -17,3 +18,20 @@ DUPLICATE
 yyp               duplicate the current line (5p instead of p = 5 copies)
 V{motion}y 5P     duplicate selected lines 5 times (cursor lands on top after y)
 v{motion}y 5p     same for a selection inside a line (5P = insert before cursor)
+
+SAME EDIT IN MANY PLACES (e.g. add an argument to every call of a function)
+---------------------------------------------------------------------------
+*                 search the word under the cursor; n / N = next / previous match
+%                 jump to the matching bracket
+f(%i, acc<Esc>    from a function name: add ", acc" before its closing paren
+.                 repeat the last change; so afterwards: n f(% .  for each call
+qq ... q          record keystrokes into register q; @q replay, @@ replay again, 5@q
+gb                add a cursor at the next occurrence of the word (VS Code Ctrl+D)
+Ctrl+Shift+L      cursors on ALL occurrences of the word at once
+F2                rename symbol everywhere (name only, not the argument list)
+
+ERRORS (ElixirLS extension; diagnostics refresh on SAVE, not while typing)
+---------------------------------------------------------------------------
+F8 / Shift+F8     jump to next / previous problem in the file
+Ctrl+Shift+M      Problems panel: every error and warning
+gh                hover at the cursor: show the error text or docs

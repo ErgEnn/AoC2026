@@ -4,7 +4,11 @@ ELIXIR CHEATSHEET
 RUNNING
 -------
 elixir day_01.exs            run a script
-System.argv()                command-line args as a list of strings
+.ex = compiled by mix (editor shows its errors on save); .exs = script, run directly
+Code.require_file("day_03.ex", __DIR__)   load a module file into a script
+mix compile                  compile the project: lists every error and warning
+System.halt(1)               stop the script right now with exit code 1 (0 = success)
+System.argv()              command-line args as a list of strings
 __DIR__                      directory of the current file
 Path.join(__DIR__, "input.txt")
 
@@ -15,6 +19,10 @@ File.stream!(path)           lazy stream of lines
 File.exists?(path)
 IO.inspect(x, label: "test") print any value, returns x (works mid-pipeline)
 
+inspect(x)                   any value as a STRING: IO.puts("at #{inspect({1, 2})}")
+  IO.puts / "#{}" alone fail on tuples and maps (they only take strings and numbers)
+IO.inspect(list, charlists: :as_lists)   stop [7, 8, 9] printing as ~c"\a\b\t"
+
 STRINGS
 -------
 """                          heredoc, multi-line string
@@ -22,10 +30,15 @@ String.split(s, "\n", trim: true)     trim: true drops empty strings
 String.split(s, ~r/\s+/, trim: true)  split on a regex
 String.trim(s)
 String.to_integer("42")      #=> 42
-String.graphemes("rob")      #=> ["r", "o", "b"]  chars as 1-letter strings
+~w(r o y)                    #=> ["r", "o", "y"]  word-list sigil
+String.graphemes("rob")     #=> ["r", "o", "b"]  chars as 1-letter strings
 
 MATH
 ----
+{dx, dy} rotated 90 degrees = {dy, -dx} (other way: {-dy, dx}); x = column, y = row (down)
+  square from one edge P->Q: the other two corners are P + rotated and Q + rotated
+no tuple arithmetic ({1, 2} + {3, 4} raises): destructure and rebuild, {x + dx, y + dy}
+  defp add({x1, y1}, {x2, y2}), do: {x1 + x2, y1 + y2}     tiny helper if you add often
 div(7, 2)  #=> 3             integer division (/ always gives a float)
 rem(-1, 6)  #=> -1           remainder, takes the sign of the left side
 Integer.mod(-1, 6)  #=> 5    true modulo, never negative: use for wrap-around
@@ -47,6 +60,11 @@ Map.update(m, "r", 1, &(&1 + 1)) no !: missing key gets the default (1) instead
 Map.delete(m, "r")          new map without the key
 Map.keys(m)                  list of keys
 map_size(m)                  number of entries
+Map.put(m, "x", 9)           add or overwrite a key (the map version of [new | rest])
+%{"r" => v} = m              pattern: binds v; other keys are ignored; fails if "r" is missing
+%{^k => v} = m               key held in a variable must be pinned
+  no [h | t] for maps/sets (no order): Map.pop for "one + rest", Map.to_list to recurse
+  %{} as a pattern matches ANY map; test for empty with: when map_size(m) == 0
 
 PIPE
 ----
@@ -61,16 +79,39 @@ Enum.frequencies(list)       %{value => count}
 Enum.sort_by(enum, mapper, :asc | :desc)   always returns a list
 Enum.take(list, 3)           first 3
 Enum.map(list, fun)
-Enum.product(list)           multiply all
+Enum.flat_map(list, fun)     fun returns a LIST per element; results are joined into one flat list
+  Enum.flat_map([1, 2], fn x -> [x, x * 10] end)  #=> [1, 10, 2, 20]
+  return [] to drop an element, [a, b] to emit several: map + filter + flatten in one
+  filter + map by pattern (no Enum.filter_map): for {^row, a, b} <- list, do: {a, b}
+  or: Enum.flat_map(list, fn {^row, a, b} -> [{a, b}]; _ -> [] end)
+Enum.map_every(list, n, fun)apply fun to every nth element (starting at the first), keep the rest
+  Enum.map_every([1, 2, 3, 4, 5], 2, &(&1 * 10))  #=> [10, 2, 30, 4, 50]
+Enum.map_intersperse(list, sep, fun)   map, and put sep between the results
+  Enum.map_intersperse([1, 2, 3], :x, &(&1 * 10))  #=> [10, :x, 20, :x, 30]
+Enum.intersperse(list, sep)  just the separator part; Enum.join(list, ", ") for a string
+List.flatten(list)          flattens ALL nesting levels (flat_map only one)
+Enum.product(list)          multiply all
 Enum.sum(list)               add all
 Enum.reduce(list, acc0, fn x, acc -> new_acc end)   fold; carries state along
   acc can be a tuple: fn x, {pos, total} -> {x, total + 1} end
 Enum.reduce(1..n, acc0, fn _, acc -> ... end)      "repeat n times" with state
 1..5                         range, both ends included; enumerable like a list
+1..n//1                      step 1 forced: empty when n < 1 (plain 1..0 counts DOWN: 1, 0)
+Enum.count(enum, fun)        how many elements make fun truthy
+x in enum                    membership test; fast on a MapSet or range, O(n) on a list
+a and b / a && b             and wants real booleans; && accepts any truthy value
 length(list)                 number of elements (String.length(s) for strings)
 Enum.max_by(enum, fun)       the ELEMENT with the biggest fun(element) (also min_by)
 Enum.filter(enum, fun)       keep elements where fun is truthy (Enum.reject = opposite)
-Enum.zip(a, b)              pair up: [{a1, b1}, {a2, b2}, ...], stops at shorter
+  by pattern: Enum.filter(list, &match?({^row, _, _}, &1))
+  match?(pattern, value)     true/false instead of binding or raising
+  ^row                       pin: compare against the EXISTING row; bare row would rebind (match anything)
+  fn {^row, _, _} -> true; _ -> false end   same by hand; without the _ clause a miss RAISES
+  fn {r, _, _} when r > row -> true; _ -> false end   guards work in fn clauses too
+Enum.with_index(list)        [{elem, 0}, {elem, 1}, ...]; |> Map.new() = lookup map
+Enum.zip_with(a, b, fun)     zip and map in one: fun.(a1, b1), fun.(a2, b2), ...
+List.delete(list, x)         new list without the FIRST x
+Enum.zip(a, b)             pair up: [{a1, b1}, {a2, b2}, ...], stops at shorter
 [0 | list]                   prepend; zip([0 | list], list) = {previous, current}
 list ++ [x]                  append; copies the whole list, slow inside a loop
   in a loop: prepend with [x | acc], then Enum.reverse(acc) once at the end
@@ -81,10 +122,30 @@ sort_by notes:
   tuple key {v, k} = sort by v, tie-break on k
   :desc applies to the whole key; for mixed directions negate: {-v, k}
 
+COLLECTIONS: WHICH ONE
+----------------------
+list [1, 2]      linked list: prepend/head O(1); Enum.at, length, ++ are O(n)
+tuple {1, 2}     contiguous: elem O(1); any change copies it; for small fixed groups
+map %{0 => :a}   the "array" for random access: %{index => value}, {x, y} keys for grids
+MapSet.new(list) set: fast MapSet.member?(set, x)
+  MapSet.put(set, x) / MapSet.delete(set, x) / MapSet.union(a, b) / MapSet.size(set)
+  no pattern matching on a set's contents: use in, or MapSet.to_list(set) to recurse
+  sparse grid: MapSet of {row, col} for just the cells you care about; off-grid = not a member
+  why append copies: the last cell can't be mutated to point at a new one;
+  prepend is free because the new cell just points at the old (shared) list
+no mutable arraylist: all data is immutable, "changing" returns a new value
+
 TUPLES
 ------
 elem({:a, 5}, 0)  #=> :a     zero-based
 elem({:a, 5}, 1)  #=> 5
+{_, total} = some_tuple      destructure by pattern match; preferred over elem
+
+STYLE
+-----
+snake_case for variables and functions, CamelCase only for module names
+x + 1 or x+1, never x +1     "x +1" parses as the call x(+1): parens are optional in calls
+mix format day_02.exs       auto-format a file (spaces around |>, => etc.)
 
 ANONYMOUS FUNCTIONS
 -------------------
@@ -113,6 +174,51 @@ case x do
 end
 if cond, do: a, else: b      one-line form
 for x <- list, do: f(x)      loop over a list; returns a list of the results
+for a <- as, b <- bs, do: {a, b}    several generators = nested loops (every combination)
+for x <- xs, x > 2, do: x    a boolean expression between the commas is a filter
+for {"#", i} <- pairs, do: i a pattern on the left silently skips what doesn't match
+for x <- xs, into: MapSet.new(), do: x     collect into something other than a list
 x = if cond do a else b end  if RETURNS a value; without else it gives nil
   rebinding x inside if/case/fn makes a new x that dies at `end`;
   the outer x is unchanged, so always bind the result of the block instead
+
+MODULES / NAMED FUNCTIONS
+-------------------------
+defmodule Day03 do ... end   works in a .exs too; call as Day03.solve(x), no dot before (
+def f(x), do: x + 1          public; defp = private to the module
+  a module can't see script variables outside it: pass them in as arguments
+  wrong arity on a def call inside its module = COMPILE error (undefined function f/3),
+  reported before anything runs; a wrong-arity fn call only fails at runtime when reached
+"got #{x}"                   string interpolation
+
+RECURSION
+---------
+fn can't call itself; recursion needs def/defp in a module
+def len([]), do: 0                       base case: one clause per input SHAPE
+def len([_ | t]), do: 1 + len(t)         clauses are tried top to bottom, first match wins
+[h | t] = [1, 2, 3]          h = 1, t = [2, 3]; [a, b | t] takes two; fails on []
+  [h, t] (comma) = a list of EXACTLY two elements; [h | t] (bar) = first + rest
+  FunctionClauseError: no clause's patterns fit; it prints the actual args, compare by shape
+  t IS "the rest from here": O(1), no copy, no index needed; hd(l) / tl(l) do the same
+def walk([row | rest], r), do: ... walk(rest, r + 1)    need the index? carry a counter
+def f([a | [b | _] = rest]), do: ... f(rest)    current + next; rest still starts at b
+  current vs EVERY later one: inner recursion over t, then outer recursion on t
+pattern -> body              only inside case / fn / cond / with; NOT bare in a def body
+def f(r, [{r, a, b} | t])    same variable twice in one head = both must be EQUAL (no ^ needed)
+def f(n) when n > 9, do: 0   guard: extra condition on a clause (only simple checks allowed)
+  patterns only test shape and equality; < > >= and arithmetic go in the guard
+  def f({r1, c1}, {r2, c2}) when r2 > r1 and c2 >= c1    bind in the pattern, compare in the guard
+  allowed in guards: comparisons, + - *, and/or/not, in [literal list] or range, is_integer/1...
+  not allowed: your own functions, Enum/MapSet calls, binding new variables
+  guards also work in case and fn clauses:  n when n > 0 -> ...
+defp sum([], acc), do: acc              accumulator version: the result rides along
+defp sum([h | t], acc), do: sum(t, acc + h)   tail call (last thing done) = no stack growth
+def sum(list), do: sum(list, 0)          public wrapper hides the acc; same name, other arity
+too many args? carry ONE state map: adding a field then touches no signatures
+  def go([h | t], %{total: n} = st), do: go(t, %{st | total: n + h})
+  %{total: n} = st           match only the fields this clause needs; st = the whole map
+  %{st | total: 5}           update an EXISTING key (raises if missing); Map.put to add one
+def go(list, acc \\ 0)       default argument: callers may leave it out
+<<"#", rest::binary>> = "#.."            same head/tail trick on a string; rest = ".."
+<<ch, rest::binary>>         ch = first byte as an integer (?# is the code of "#")
+Enum.map/filter/reduce are this recursion pre-written; for is sugar over them

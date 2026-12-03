@@ -1,7 +1,7 @@
 # AoC 2026 in Elixir
 
 I am learning Elixir as a new language by solving Advent of Code 2026 day by day.
-Each day lives in `aoc2026_NN/day_NN.exs`, with the real input in `input.txt` next to it.
+Each day lives in `aoc2026_NN/`: the solution module in `day_NN.ex` (compiled by the root `mix.exs` so ElixirLS shows errors), the tests and runner in `day_NN.exs`, and the real input in `input.txt` next to them. Days 1 and 2 are single `.exs` scripts.
 
 ## How to help
 
