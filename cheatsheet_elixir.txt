@@ -32,6 +32,13 @@ String.trim(s)
 String.to_integer("42")      #=> 42
 ~w(r o y)                    #=> ["r", "o", "y"]  word-list sigil
 String.graphemes("rob")     #=> ["r", "o", "b"]  chars as 1-letter strings
+String.duplicate("ab", 3)   #=> "ababab"         n-length string: String.duplicate("?", n)
+List.duplicate("?", 3)      #=> ["?", "?", "?"]  same, as a list
+String.slice(s, 0, n)       first n chars (start, length)
+String.replace(s, "?", "r")  every "?" becomes "r"; add global: false for only the first
+String.at(s, i)              char at index i (O(n)); no "set char at i" for strings:
+List.replace_at(list, i, x)  ...so String.graphemes first, replace, Enum.join back
+String.split_at(s, i)        {before, from_i}: a <> "r" <> String.slice(b, 1..-1//1) also works
 
 MATH
 ----
@@ -102,6 +109,9 @@ x in enum                    membership test; fast on a MapSet or range, O(n) on
 a and b / a && b             and wants real booleans; && accepts any truthy value
 length(list)                 number of elements (String.length(s) for strings)
 Enum.max_by(enum, fun)       the ELEMENT with the biggest fun(element) (also min_by)
+Enum.group_by(enum, key_fun, value_fun)   %{key => [values]}: positions per letter =
+  Enum.group_by(pairs, fn {ch, _} -> ch end, fn {_, i} -> i end)
+Enum.uniq(list)              drop duplicates, keep order (shorter than MapSet.new |> to_list)
 Enum.filter(enum, fun)       keep elements where fun is truthy (Enum.reject = opposite)
   by pattern: Enum.filter(list, &match?({^row, _, _}, &1))
   match?(pattern, value)     true/false instead of binding or raising
@@ -171,6 +181,7 @@ CONTROL FLOW
 case x do
   [] -> ...
   [path] -> ...
+  n when n > 9 -> ...        guards work on case clauses too
 end
 if cond, do: a, else: b      one-line form
 for x <- list, do: f(x)      loop over a list; returns a list of the results
