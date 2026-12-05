@@ -7,7 +7,10 @@ elixir day_01.exs            run a script
 .ex = compiled by mix (editor shows its errors on save); .exs = script, run directly
 Code.require_file("day_03.ex", __DIR__)   load a module file into a script
 mix compile                  compile the project: lists every error and warning
-System.halt(1)               stop the script right now with exit code 1 (0 = success)
+"ElixirLS Dialyzer" in the editor = a separate type checker's opinion, NOT a compile error
+  "opaque term" = it thinks you look inside a MapSet (etc.) without its functions; often a false alarm
+  off switch: "elixirLS.dialyzerEnabled": false in VS Code settings.json
+System.halt(1)              stop the script right now with exit code 1 (0 = success)
 System.argv()              command-line args as a list of strings
 __DIR__                      directory of the current file
 Path.join(__DIR__, "input.txt")
@@ -39,6 +42,16 @@ String.replace(s, "?", "r")  every "?" becomes "r"; add global: false for only t
 String.at(s, i)              char at index i (O(n)); no "set char at i" for strings:
 List.replace_at(list, i, x)  ...so String.graphemes first, replace, Enum.join back
 String.split_at(s, i)        {before, from_i}: a <> "r" <> String.slice(b, 1..-1//1) also works
+matching a string by shape: patterns have NO wildcards, only a literal prefix + rest
+  "*" <> n = "*11"           n = "11"; the prefix must be a literal, the rest takes everything
+  def press("*" <> n, value), do: ...    same in a def head / case / fn clause: one clause per prefix
+  no suffix match (rest <> "]" fails): String.trim_trailing(s, "]") / String.trim_leading(s, "[")
+  <<a::binary-size(1), "->", b::binary>> = "1->9"    fixed-size piece in the middle
+  anything looser needs a regex:
+String.match?(s, ~r/^\d+$/)  true/false; . = any one char, .* = any run, \d = digit, ^ $ = ends
+Regex.run(~r/^(\d)->(\d)$/, "1->9")  #=> ["1->9", "1", "9"]   whole match + groups; nil on a miss
+Regex.scan(~r/\[(.*?)\]/, "[9] [*9]")  #=> [["[9]", "9"], ["[*9]", "*9"]]   every match
+String.starts_with?(s, "*") / String.ends_with?(s, "]") / String.contains?(s, "->")
 
 MATH
 ----
@@ -47,7 +60,13 @@ MATH
 no tuple arithmetic ({1, 2} + {3, 4} raises): destructure and rebuild, {x + dx, y + dy}
   defp add({x1, y1}, {x2, y2}), do: {x1 + x2, y1 + y2}     tiny helper if you add often
 div(7, 2)  #=> 3             integer division (/ always gives a float)
-rem(-1, 6)  #=> -1           remainder, takes the sign of the left side
+  div truncates toward zero: div(-7, 2) #=> -3; Integer.floor_div(-7, 2) #=> -4 (true round down)
+Integer.to_string(64, 8)  #=> "100"     number to a string in base 8 (any base 2..36)
+Integer.digits(64, 8)  #=> [1, 0, 0]    same as a digit list; Integer.digits(123) #=> [1, 2, 3]
+Integer.undigits([1, 0, 0], 8)  #=> 64  back again; String.to_integer("100", 8) #=> 64
+  Integer.undigits([]) #=> 0 (no error); Integer.digits(0) #=> [0]; leading zeros vanish: [0, 5] -> 5
+0o100 / 0b101 / 0xFF        octal / binary / hex literals
+rem(-1, 6)  #=> -1          remainder, takes the sign of the left side
 Integer.mod(-1, 6)  #=> 5    true modulo, never negative: use for wrap-around
 
 MAPS
@@ -101,6 +120,15 @@ Enum.product(list)          multiply all
 Enum.sum(list)               add all
 Enum.reduce(list, acc0, fn x, acc -> new_acc end)   fold; carries state along
   acc can be a tuple: fn x, {pos, total} -> {x, total + 1} end
+Enum.scan(list, acc0, fn x, acc -> new_acc end)     reduce that keeps EVERY step, as a list
+  Enum.scan([1, 2, 3], 0, &(&1 + &2))  #=> [1, 3, 6]   (acc0 itself is not in the result)
+  what fun returns is used twice: put in the output list AND passed on as the next acc
+  the final acc is just the last element: List.last(result)
+Enum.map_reduce(list, acc0, fn x, acc -> {emit, new_acc} end)  #=> {[emits], final_acc}
+  use when the value you collect differs from the state you carry
+Enum.drop(list, -1)          all but the last (drop(list, 1) = all but the first)
+String.slice(s, 1..-2//1)    without first and last char; String.length(s), not length(s)
+String.split(s)              no separator = split on any whitespace, newlines included, no empties
 Enum.reduce(1..n, acc0, fn _, acc -> ... end)      "repeat n times" with state
 1..5                         range, both ends included; enumerable like a list
 1..n//1                      step 1 forced: empty when n < 1 (plain 1..0 counts DOWN: 1, 0)
@@ -124,6 +152,8 @@ List.delete(list, x)         new list without the FIRST x
 Enum.zip(a, b)             pair up: [{a1, b1}, {a2, b2}, ...], stops at shorter
 [0 | list]                   prepend; zip([0 | list], list) = {previous, current}
 list ++ [x]                  append; copies the whole list, slow inside a loop
+  ++ needs a LIST on both sides: x ++ list raises ArgumentError (:erlang.++); [x] ++ list or [x | list]
+  reading a crash: "** (Error) ..." then the failing call WITH its actual args, then file:line
   in a loop: prepend with [x | acc], then Enum.reverse(acc) once at the end
 
 sort_by notes:
@@ -139,6 +169,11 @@ tuple {1, 2}     contiguous: elem O(1); any change copies it; for small fixed gr
 map %{0 => :a}   the "array" for random access: %{index => value}, {x, y} keys for grids
 MapSet.new(list) set: fast MapSet.member?(set, x)
   MapSet.put(set, x) / MapSet.delete(set, x) / MapSet.union(a, b) / MapSet.size(set)
+  MapSet.difference(a, b)      elements of a that are not in b ("which of these are new?")
+  MapSet.new(list, fun)        map and collect in one; Enum.sum / Enum.map / for work on a set directly
+  "everything reachable" (flood fill): carry a seen set + a frontier of values found last round;
+    each round: step every frontier value, keep only results not in seen, add them, recurse;
+    stop when the frontier is empty. No depth limit needed: each value is expanded only once
   no pattern matching on a set's contents: use in, or MapSet.to_list(set) to recurse
   sparse grid: MapSet of {row, col} for just the cells you care about; off-grid = not a member
   why append copies: the last cell can't be mutated to point at a new one;
@@ -211,6 +246,7 @@ def len([_ | t]), do: 1 + len(t)         clauses are tried top to bottom, first 
   [h, t] (comma) = a list of EXACTLY two elements; [h | t] (bar) = first + rest
   FunctionClauseError: no clause's patterns fit; it prints the actual args, compare by shape
   t IS "the rest from here": O(1), no copy, no index needed; hd(l) / tl(l) do the same
+def f([h | t] = list), do: ...    = in a head names the WHOLE argument too: h, t and list all usable
 def walk([row | rest], r), do: ... walk(rest, r + 1)    need the index? carry a counter
 def f([a | [b | _] = rest]), do: ... f(rest)    current + next; rest still starts at b
   current vs EVERY later one: inner recursion over t, then outer recursion on t
