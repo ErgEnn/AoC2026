@@ -29,6 +29,9 @@ IO.inspect(list, charlists: :as_lists)   stop [7, 8, 9] printing as ~c"\a\b\t"
 STRINGS
 -------
 """                          heredoc, multi-line string
+"ab" <> "cd"  #=> "abcd"     concatenation (+ and ++ are for numbers and lists); both sides must be strings
+"#{x},#{y}"                  interpolation: also converts numbers, so no Integer.to_string needed
+Enum.join(["a", "b"], ",")  #=> "a,b"   many pieces at once; Enum.join(list) for no separator
 String.split(s, "\n", trim: true)     trim: true drops empty strings
 String.split(s, ~r/\s+/, trim: true)  split on a regex
 String.trim(s)
@@ -89,6 +92,9 @@ map_size(m)                  number of entries
 Map.put(m, "x", 9)           add or overwrite a key (the map version of [new | rest])
 %{"r" => v} = m              pattern: binds v; other keys are ignored; fails if "r" is missing
 %{^k => v} = m               key held in a variable must be pinned
+%{a: x, b: %{c: y}} = m      atom keys, several at once, nested; works in fn/def heads and case too
+  def f(%{"r" => v} = whole)  bind a value AND keep the whole map
+  can't match "any key": %{k => v} = m is an error (k unbound); iterate with for {k, v} <- m
   no [h | t] for maps/sets (no order): Map.pop for "one + rest", Map.to_list to recurse
   %{} as a pattern matches ANY map; test for empty with: when map_size(m) == 0
 
@@ -165,6 +171,9 @@ sort_by notes:
 COLLECTIONS: WHICH ONE
 ----------------------
 list [1, 2]      linked list: prepend/head O(1); Enum.at, length, ++ are O(n)
+  Enum.at(list, i)             element at index i (zero-based), nil if out of range; -1 = last
+  Enum.at(list, i, default) / Enum.fetch!(list, i) raises instead; no list[i] syntax
+  List.first(list) / List.last(list)   nil on []; [a, b | _] = list for the first few
 tuple {1, 2}     contiguous: elem O(1); any change copies it; for small fixed groups
 map %{0 => :a}   the "array" for random access: %{index => value}, {x, y} keys for grids
 MapSet.new(list) set: fast MapSet.member?(set, x)
@@ -175,6 +184,8 @@ MapSet.new(list) set: fast MapSet.member?(set, x)
     each round: step every frontier value, keep only results not in seen, add them, recurse;
     stop when the frontier is empty. No depth limit needed: each value is expanded only once
   no pattern matching on a set's contents: use in, or MapSet.to_list(set) to recurse
+  empty set: no pattern for it (%MapSet{} matches ANY set); compare instead:
+    def f(set) when set == %MapSet{}     in a guard; set == MapSet.new() / Enum.empty?(set) in a body
   sparse grid: MapSet of {row, col} for just the cells you care about; off-grid = not a member
   why append copies: the last cell can't be mutated to point at a new one;
   prepend is free because the new cell just points at the old (shared) list
@@ -200,6 +211,9 @@ add.(1, 2)                   calling one needs the dot
 &(&1 + 1)                    shorthand, &1 = first arg, &2 = second
 &elem(&1, 1)                 same as fn x -> elem(x, 1) end
 &String.length/1             capture a named function by name/arity
+functions are values: return them, store them in maps/tuples, pass them as arguments
+  def adder(n), do: fn x -> x + n end     closure: remembers n; add5 = adder(5); add5.(1) #=> 6
+  adder(5).(1)                 call the returned fn straight away
 
 ATOMS
 -----
@@ -233,6 +247,10 @@ MODULES / NAMED FUNCTIONS
 defmodule Day03 do ... end   works in a .exs too; call as Day03.solve(x), no dot before (
 def f(x), do: x + 1          public; defp = private to the module
   a module can't see script variables outside it: pass them in as arguments
+Day06.build_graph(x)         call another module's def by full name: no import needed (defp can't be called)
+import Day06, only: [build_graph: 1]   optional, inside defmodule: call it as plain build_graph(x)
+alias Some.Long.Name, as: N  optional: shorter module name, N.f(x)
+  in a .exs runner every module file must be loaded first: one Code.require_file per file
   wrong arity on a def call inside its module = COMPILE error (undefined function f/3),
   reported before anything runs; a wrong-arity fn call only fails at runtime when reached
 "got #{x}"                   string interpolation
