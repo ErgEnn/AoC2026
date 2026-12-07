@@ -1,0 +1,18 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      // Runs the runner script of the open file in the terminal and then finishes (no debug session).
+      // Works from day_NN.ex too, because it always runs the .exs with the same name.
+      // Bound to F5 / Ctrl+F5 in the user keybindings.json; Ctrl+Shift+B also runs it.
+      "label": "Run current Elixir file",
+      "type": "shell",
+      "command": "elixir",
+      "args": ["${fileBasenameNoExtension}.exs"],
+      "options": { "cwd": "${fileDirname}" },
+      "group": { "kind": "build", "isDefault": true },
+      "presentation": { "reveal": "always", "panel": "shared", "clear": true, "focus": false, "showReuseMessage": false },
+      "problemMatcher": []
+    }
+  ]
+}

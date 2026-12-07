@@ -3,7 +3,7 @@ VIM / VS CODE CHEATSHEET
 
 CUSTOM
 ------
-F5                same as <leader> r, works without the Vim extension (keybindings.json)
+F5 / Ctrl+F5      save, then run the .exs next to the current file (.vscode/tasks.json + user keybindings.json)
 <leader> r        save, then run the .exs next to the current file (works from day_NN.ex too)
 
 WHOLE FILE

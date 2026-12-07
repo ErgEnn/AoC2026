@@ -21,10 +21,27 @@ File.read!(path)             whole file as one string (raises on error)
 File.stream!(path)           lazy stream of lines
 File.exists?(path)
 IO.inspect(x, label: "test") print any value, returns x (works mid-pipeline)
+IO.puts(s)                   print a string + newline, returns :ok (so NOT mid-pipeline); IO.write(s) = no newline
 
 inspect(x)                   any value as a STRING: IO.puts("at #{inspect({1, 2})}")
   IO.puts / "#{}" alone fail on tuples and maps (they only take strings and numbers)
 IO.inspect(list, charlists: :as_lists)   stop [7, 8, 9] printing as ~c"\a\b\t"
+
+DEBUGGING
+---------
+dbg(x)                       print the code AND its value; at the end of a pipeline: a |> f() |> g() |> dbg() prints EVERY step
+dbg()                        no args: print all variables in scope (binding() returns them as a keyword list)
+require IEx; IEx.pry()       breakpoint in code: stops in a shell with the local variables; needs iex (iex.bat day_07.exs)
+  in the pry shell: variable names, whereami, next (step a line), continue, respawn (leave)
+iex.bat --dbg pry file.exs   makes every dbg() a pry stop instead of a print
+no break-on-error: a crash gives only the stacktrace; put dbg()/IEx.pry() just before the failing line
+draw a graph: generate Graphviz DOT text, paste into an online Graphviz viewer (or VS Code Graphviz preview extension)
+  digraph G { rankdir=LR; "A" -> "B" [label="+17,-161"]; "A" [style=filled, fillcolor=lightgreen]; }
+  graph G { "A" -- "B"; }      undirected: graph + -- (digraph + -> for arrows)
+  a relation between 3+ things = a small hub node with an edge to each: m7 [shape=point]; m7 -- "D"; m7 -- "E";
+  edge attrs: [style=dashed] [style=bold] [color=red] [arrowhead=none]; defaults: node [shape=box]; edge [color=gray];
+  Enum.map_join(list, "\n", fn {a, b} -> ~s("#{a}" -> "#{b}";) end)   map + join in one; ~s(...) = string with " inside
+  File.write!("graph.dot", text)   write a string to a file (path relative to where you run from)
 
 STRINGS
 -------
@@ -34,6 +51,9 @@ STRINGS
 Enum.join(["a", "b"], ",")  #=> "a,b"   many pieces at once; Enum.join(list) for no separator
 String.split(s, "\n", trim: true)     trim: true drops empty strings
 String.split(s, ~r/\s+/, trim: true)  split on a regex
+  Windows files end lines with "\r\n": splitting on "\n" leaves "\r" on every line, and regex . matches "\r"
+  String.split(s, ["\r\n", "\n"], trim: true)   list of separators; or ~r/\R/ (any line break)
+  inspect(s) / IO.inspect(s) shows hidden chars ("X\r"); IO.puts(s) does not
 String.trim(s)
 String.to_integer("42")      #=> 42
 ~w(r o y)                    #=> ["r", "o", "y"]  word-list sigil
@@ -126,6 +146,12 @@ x |> f(a)                    same as f(x, a); passes x as the FIRST argument
 x |> then(fn v -> g(a, v, v) end)   name the piped value: any position, any number of uses
 x |> then(&g(a, &1))         same with capture shorthand
 x |> tap(fn v -> IO.puts(v) end)    side effect only; passes x on unchanged
+nil |> then(f)               no nil special-casing: f.(nil) runs; a pipe never short-circuits
+no nil-safe then / ?. operator. Stop on nil with:
+  with v when not is_nil(v) <- f(x), w when not is_nil(w) <- g(v) do h(w) end   failed step's value (nil) is returned
+  x && f(x)                    nil/false -> returned as is, else f(x)
+  get_in(m, [:a, :b])          nested map access, nil as soon as a key is missing (also m[:a][:b])
+Map.get(m, k) is nil if k missing; nil.(x) -> BadFunctionError. Map.fetch!(m, k) raises KeyError naming k
 
 ENUM
 ----
@@ -162,6 +188,8 @@ Enum.reduce(1..n, acc0, fn _, acc -> ... end)      "repeat n times" with state
 1..n//1                      step 1 forced: empty when n < 1 (plain 1..0 counts DOWN: 1, 0)
 Enum.count(enum, fun)        how many elements make fun truthy
 x in enum                    membership test; fast on a MapSet or range, O(n) on a list
+  x not in list                negated; compares with == (1 in [1.0] is true); on a map: {k, v} in map, or is_map_key(map, k)
+  in a guard the right side must be a literal list or range: when x in [:a, :b] / when x in 1..9
 a and b / a && b             and wants real booleans; && accepts any truthy value
 length(list)                 number of elements (String.length(s) for strings)
 Enum.max_by(enum, fun)       the ELEMENT with the biggest fun(element) (also min_by)
@@ -174,6 +202,10 @@ Enum.filter(enum, fun)       keep elements where fun is truthy (Enum.reject = op
   ^row                       pin: compare against the EXISTING row; bare row would rebind (match anything)
   fn {^row, _, _} -> true; _ -> false end   same by hand; without the _ clause a miss RAISES
   fn {r, _, _} when r > row -> true; _ -> false end   guards work in fn clauses too
+Enum.find_value(enum, fun)   first TRUTHY fun(element), stops there; nil if none (3-arg: find_value(enum, default, fun))
+  Enum.find_value([1, 2, 3], fn x -> if x > 1, do: x * 10 end)  #=> 20   (false counts as "keep looking" too)
+Enum.find(enum, fun)         the ELEMENT itself where fun is truthy, stops there; find_index = its position
+Enum.reduce_while(enum, acc0, fn x, acc -> {:cont, acc} | {:halt, acc} end)   reduce with early exit
 Enum.with_index(list)        [{elem, 0}, {elem, 1}, ...]; |> Map.new() = lookup map
 Enum.zip_with(a, b, fun)     zip and map in one: fun.(a1, b1), fun.(a2, b2), ...
 List.delete(list, x)         new list without the FIRST x
@@ -182,6 +214,8 @@ Enum.zip(a, b)             pair up: [{a1, b1}, {a2, b2}, ...], stops at shorter
 list ++ [x]                  append; copies the whole list, slow inside a loop
   ++ needs a LIST on both sides: x ++ list raises ArgumentError (:erlang.++); [x] ++ list or [x | list]
   reading a crash: "** (Error) ..." then the failing call WITH its actual args, then file:line
+  a function whose LAST action is a call (tail call) vanishes from the stacktrace: the crash seems to be in its caller
+  "protocol Enumerable not implemented for Atom ... Got value: nil" = an Enum function was handed nil
   in a loop: prepend with [x | acc], then Enum.reverse(acc) once at the end
 
 sort_by notes:
@@ -209,6 +243,11 @@ MapSet.new(list) set: fast MapSet.member?(set, x)
   empty set: no pattern for it (%MapSet{} matches ANY set); compare instead:
     def f(set) when set == %MapSet{}     in a guard; set == MapSet.new() / Enum.empty?(set) in a body
   sparse grid: MapSet of {row, col} for just the cells you care about; off-grid = not a member
+  MapSet has NO guaranteed order (small ones only look sorted); no ordered set in Elixir's stdlib
+  insertion order: carry a list too ([x | path], Enum.reverse to print) next to the MapSet used for "in"
+  sorted order: Enum.sort(set) when needed, or Erlang's :gb_sets
+    s = :gb_sets.add(x, :gb_sets.new()); :gb_sets.is_member(x, s); :gb_sets.to_list(s)  (sorted)
+    :gb_sets.smallest(s) / :gb_sets.take_smallest(s) -> {x, rest}   (priority queue); not Enumerable: to_list first
   why append copies: the last cell can't be mutated to point at a new one;
   prepend is free because the new cell just points at the old (shared) list
 no mutable arraylist: all data is immutable, "changing" returns a new value
