@@ -56,6 +56,25 @@ Regex.run(~r/^(\d)->(\d)$/, "1->9")  #=> ["1->9", "1", "9"]   whole match + grou
 Regex.scan(~r/\[(.*?)\]/, "[9] [*9]")  #=> [["[9]", "9"], ["[*9]", "*9"]]   every match
 String.starts_with?(s, "*") / String.ends_with?(s, "]") / String.contains?(s, "->")
 
+REGEX
+-----
+~r/.../ is the regex sigil; ~r{...} when the pattern has slashes; flags after: ~r/abc/i
+  i = ignore case, m = ^ $ match per line, s = . matches \n too, x = spaces/comments allowed
+  x*  0+    x+  1+    x?  0 or 1    x{3}  exactly 3    x{2,4}  2 to 4    add ? for lazy: .*?
+  [abc] one of    [^abc] none of    [a-z0-9] ranges    a|b either    \d digit  \w word char  \s space
+  \b word edge    ( ) capture group    (?: ) group without capturing    \. \[ \( escape a literal
+  -?\d+ is a signed integer
+Regex.run(re, s, capture: :all_but_first)   only the groups, no whole match: ["1", "9"]
+  [a, b] = Regex.run(...)                   pattern match the groups straight out
+Regex.scan(~r/-?\d+/, s) |> List.flatten() |> Enum.map(&String.to_integer/1)   all numbers on a line
+Regex.named_captures(~r/(?<x>\d+),(?<y>\d+)/, "3,4")  #=> %{"x" => "3", "y" => "4"}   nil on a miss
+Regex.replace(~r/(\w+)=(\d+)/, s, "\\2=\\1")  \\1 = group 1; or a fn: fn _whole, a, b -> ... end
+Regex.scan(re, s, return: :index)           {start, length} tuples instead of strings
+  a named group that did not take part is "" (not nil, not missing): pick the branch with a guard
+    case caps do  %{"abs" => abs, "ax" => ax} when abs != "" -> ...  end
+  captures are always strings: String.to_integer them yourself
+  scan never overlaps matches; (?=(...)) lookahead around the whole pattern finds overlapping ones
+
 MATH
 ----
 {dx, dy} rotated 90 degrees = {dy, -dx} (other way: {-dy, dx}); x = column, y = row (down)
@@ -75,6 +94,9 @@ Integer.mod(-1, 6)  #=> 5    true modulo, never negative: use for wrap-around
 MAPS
 ----
 m = %{"r" => 0, "o" => 1}    literal with string keys
+Map.new([{"a", 1}, {"b", 2}])  #=> %{"a" => 1, "b" => 2}   list of {key, value} tuples to a map
+Map.new(list, fn x -> {key, value} end)   map and build in one pass; duplicate keys: last one wins
+for x <- list, into: %{}, do: {key, value}   same as a comprehension; Map.to_list(m) goes back
 m["r"]  #=> 0                nil if the key is missing
 Map.fetch!(m, "r")           same, but raises if missing
 Map.get(m, "x", 0)           value, or the default (0) if the key is missing
