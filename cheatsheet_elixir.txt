@@ -61,6 +61,7 @@ String.graphemes("rob")     #=> ["r", "o", "b"]  chars as 1-letter strings
 String.duplicate("ab", 3)   #=> "ababab"         n-length string: String.duplicate("?", n)
 List.duplicate("?", 3)      #=> ["?", "?", "?"]  same, as a list
 String.slice(s, 0, n)       first n chars (start, length)
+String.reverse(s)            reversed string, no graphemes |> Enum.reverse |> Enum.join needed
 String.replace(s, "?", "r")  every "?" becomes "r"; add global: false for only the first
 String.at(s, i)              char at index i (O(n)); no "set char at i" for strings:
 List.replace_at(list, i, x)  ...so String.graphemes first, replace, Enum.join back
@@ -110,6 +111,10 @@ Integer.undigits([1, 0, 0], 8)  #=> 64  back again; String.to_integer("100", 8) 
 0o100 / 0b101 / 0xFF        octal / binary / hex literals
 rem(-1, 6)  #=> -1          remainder, takes the sign of the left side
 Integer.mod(-1, 6)  #=> 5    true modulo, never negative: use for wrap-around
+integers never overflow       100_000_000_000_000 * 100_000_000_000_000 just works (_ allowed as digit separator)
+div(n * (n + 1), 2)          1 + 2 + ... + n (triangular number)
+trunc(:math.sqrt(x))         integer square root via floats: exact only up to ~2^53, check n and n + 1 after
+  huge index, string too big to build: don't build it; work out which EARLIER position each character was copied from
 
 MAPS
 ----
@@ -185,6 +190,8 @@ String.slice(s, 1..-2//1)    without first and last char; String.length(s), not 
 String.split(s)              no separator = split on any whitespace, newlines included, no empties
 Enum.reduce(1..n, acc0, fn _, acc -> ... end)      "repeat n times" with state
 1..5                         range, both ends included; enumerable like a list
+  n items starting at a: a..(a + n - 1)   (a..(a + n) is one too many)
+  1-based position p -> 0-based index p - 1; "how many up to and including index i" = i + 1
 1..n//1                      step 1 forced: empty when n < 1 (plain 1..0 counts DOWN: 1, 0)
 Enum.count(enum, fun)        how many elements make fun truthy
 x in enum                    membership test; fast on a MapSet or range, O(n) on a list
@@ -308,6 +315,7 @@ MODULES / NAMED FUNCTIONS
 defmodule Day03 do ... end   works in a .exs too; call as Day03.solve(x), no dot before (
 def f(x), do: x + 1          public; defp = private to the module
   a module can't see script variables outside it: pass them in as arguments
+def f(x, pos \\ 1)           default argument: f(x) calls f(x, 1); defines both f/1 and f/2
 Day06.build_graph(x)         call another module's def by full name: no import needed (defp can't be called)
 import Day06, only: [build_graph: 1]   optional, inside defmodule: call it as plain build_graph(x)
 alias Some.Long.Name, as: N  optional: shorter module name, N.f(x)
