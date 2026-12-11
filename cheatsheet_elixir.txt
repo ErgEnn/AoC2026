@@ -89,6 +89,8 @@ Regex.run(re, s, capture: :all_but_first)   only the groups, no whole match: ["1
   [a, b] = Regex.run(...)                   pattern match the groups straight out
 Regex.scan(~r/-?\d+/, s) |> List.flatten() |> Enum.map(&String.to_integer/1)   all numbers on a line
 Regex.named_captures(~r/(?<x>\d+),(?<y>\d+)/, "3,4")  #=> %{"x" => "3", "y" => "4"}   nil on a miss
+  every name is always in the map: an optional/alternative group that did not match is "", so match on "" to tell cases apart
+  %{"a" => a} matches even when "a" is "": put the clause that checks for "" first
 Regex.replace(~r/(\w+)=(\d+)/, s, "\\2=\\1")  \\1 = group 1; or a fn: fn _whole, a, b -> ... end
 Regex.scan(re, s, return: :index)           {start, length} tuples instead of strings
   a named group that did not take part is "" (not nil, not missing): pick the branch with a guard
@@ -102,7 +104,11 @@ MATH
   square from one edge P->Q: the other two corners are P + rotated and Q + rotated
 no tuple arithmetic ({1, 2} + {3, 4} raises): destructure and rebuild, {x + dx, y + dy}
   defp add({x1, y1}, {x2, y2}), do: {x1 + x2, y1 + y2}     tiny helper if you add often
-div(7, 2)  #=> 3             integer division (/ always gives a float)
+no compare(a, b) for numbers (:lt / :eq / :gt exists only as Date.compare, Version.compare etc.); switch with cond or guards:
+  cond do a < b -> ...; a > b -> ...; true -> ... end          true -> is the else branch
+  case {a, b} do {a, b} when a < b -> ...; {a, b} when a > b -> ...; _ -> ... end
+  defp compare(a, b) when a < b, do: :lt   (+ a > b -> :gt, else :eq)   three clauses if you want the atoms
+div(7, 2)  #=> 3            integer division (/ always gives a float)
   div truncates toward zero: div(-7, 2) #=> -3; Integer.floor_div(-7, 2) #=> -4 (true round down)
 Integer.to_string(64, 8)  #=> "100"     number to a string in base 8 (any base 2..36)
 Integer.digits(64, 8)  #=> [1, 0, 0]    same as a digit list; Integer.digits(123) #=> [1, 2, 3]
@@ -203,6 +209,7 @@ Enum.max_by(enum, fun)       the ELEMENT with the biggest fun(element) (also min
 Enum.group_by(enum, key_fun, value_fun)   %{key => [values]}: positions per letter =
   Enum.group_by(pairs, fn {ch, _} -> ch end, fn {_, i} -> i end)
 Enum.uniq(list)              drop duplicates, keep order (shorter than MapSet.new |> to_list)
+  Enum.uniq_by(list, fun)    distinct by fun(element), keeps the first of each; Enum.dedup(list) drops only ADJACENT repeats
 Enum.filter(enum, fun)       keep elements where fun is truthy (Enum.reject = opposite)
   by pattern: Enum.filter(list, &match?({^row, _, _}, &1))
   match?(pattern, value)     true/false instead of binding or raising
@@ -211,10 +218,17 @@ Enum.filter(enum, fun)       keep elements where fun is truthy (Enum.reject = op
   fn {r, _, _} when r > row -> true; _ -> false end   guards work in fn clauses too
 Enum.find_value(enum, fun)   first TRUTHY fun(element), stops there; nil if none (3-arg: find_value(enum, default, fun))
   Enum.find_value([1, 2, 3], fn x -> if x > 1, do: x * 10 end)  #=> 20   (false counts as "keep looking" too)
+  default goes BEFORE the fun: enum |> Enum.find_value([], fn ... end); swapped = "expected a function, got: <your default>"
+  a map has NO reliable order (%{up: .., right: .., down: ..} iterates up, down, left, right here): a list built from it
+  can't be matched as [:right, :down]; sort both sides (Enum.sort) or compare as MapSets
 Enum.find(enum, fun)         the ELEMENT itself where fun is truthy, stops there; find_index = its position
 Enum.reduce_while(enum, acc0, fn x, acc -> {:cont, acc} | {:halt, acc} end)   reduce with early exit
 Enum.with_index(list)        [{elem, 0}, {elem, 1}, ...]; |> Map.new() = lookup map
 Enum.zip_with(a, b, fun)     zip and map in one: fun.(a1, b1), fun.(a2, b2), ...
+no "peek next" in Enum.map/reduce (they see one element at a time): reshape the list into neighbours first
+  Enum.chunk_every([1, 2, 3, 4], 2, 1, :discard)  #=> [[1, 2], [2, 3], [3, 4]]   sliding window (size, step); then map over [a, b]
+  Enum.chunk_every(list, 2, 1)     without :discard the last chunk is short: [4], handy when the last element needs handling too
+  Enum.zip(list, tl(list))         same as {current, next} tuples; tl raises on []
 List.delete(list, x)         new list without the FIRST x
 Enum.zip(a, b)             pair up: [{a1, b1}, {a2, b2}, ...], stops at shorter
 [0 | list]                   prepend; zip([0 | list], list) = {previous, current}
@@ -230,6 +244,17 @@ sort_by notes:
   Enum.sort_by(map, fn {_k, v} -> v end, :desc)   sort by value
   tuple key {v, k} = sort by v, tie-break on k
   :desc applies to the whole key; for mixed directions negate: {-v, k}
+
+STREAMS (no yield keyword; a Stream is the lazy sequence)
+--------------------------------------------------------
+"yield 0..n items per input" = return a list from Enum.flat_map, or filters in for: for x <- xs, x > 1, do: x * 2
+Stream.map / filter / flat_map / with_index   same as Enum but lazy: nothing runs until an Enum function pulls
+  1..1_000_000 |> Stream.map(&(&1 * 2)) |> Enum.take(3)  #=> [2, 4, 6]   only 3 elements are ever computed
+Stream.iterate(1, &(&1 * 2))  infinite: 1, 2, 4, ...   (start, next_fun)
+Stream.unfold(state, fn s -> {emit, next_s} end)   generator with state; return nil to stop
+  Stream.unfold({0, 1}, fn {a, b} -> {a, {b, a + b}} end) |> Enum.take(6)  #=> [0, 1, 1, 2, 3, 5]
+Stream.cycle([1, 2, 3])      repeat forever; Stream.take_while(s, fun) / Enum.take(s, n) / Enum.find(s, fun) end it
+Enum.with_index gives {element, index}: element FIRST
 
 COLLECTIONS: WHICH ONE
 ----------------------
@@ -247,9 +272,30 @@ MapSet.new(list) set: fast MapSet.member?(set, x)
     each round: step every frontier value, keep only results not in seen, add them, recurse;
     stop when the frontier is empty. No depth limit needed: each value is expanded only once
   no pattern matching on a set's contents: use in, or MapSet.to_list(set) to recurse
+  "these two, any order" by pattern: Enum.sort(list) first, write the patterns sorted: f([:down, :right]) (atoms sort a-z)
+  or skip patterns: a lookup map with sets as keys: %{MapSet.new([:up, :right]) => "L"}[set]   (nil if absent)
+  set == MapSet.new([:up, :right])   plain == works on sets, whatever order they were built in
+  MapSet.size(set) is not allowed in a guard, and length(set) never matches (lists only): use if / cond in the body
+  Enum functions accept a set directly (Enum.map, Enum.find_value, x in set); MapSet.new(set) on a set is a no-op
   empty set: no pattern for it (%MapSet{} matches ANY set); compare instead:
     def f(set) when set == %MapSet{}     in a guard; set == MapSet.new() / Enum.empty?(set) in a body
   sparse grid: MapSet of {row, col} for just the cells you care about; off-grid = not a member
+
+GRIDS (instead of Tile objects with checkLeft/checkRight)
+----------------------------------------------------------
+parse to %{{row, col} => char}:
+  for {line, r} <- Enum.with_index(lines), {ch, c} <- Enum.with_index(String.graphemes(line)), into: %{}, do: {{r, c}, ch}
+Map.get(grid, pos, "#")      off-grid = default value: no bounds checks anywhere
+directions are DATA, not four methods:  @dirs %{up: {-1, 0}, down: {1, 0}, left: {0, -1}, right: {0, 1}}
+  one function for all four: def step({r, c}, {dr, dc}), do: {r + dr, c + dc}    called as step(pos, @dirs.left)
+  for dir <- [:up, :down, :left, :right], do: ...     "check every side" is a loop over the data
+@name value                  module attribute = compile-time constant, defined at the top of defmodule, read as @name
+facts about tiles are lookup tables: @opens %{"F" => [:down, :right], "|" => [:up, :down]}; @opposite %{up: :down, ...}
+  or function clauses: def opens("F"), do: [:down, :right]   (one clause per tile, reads like a table)
+closure hides the grid: at = fn pos -> Map.get(grid, pos, "#") end; then at.(step(pos, :left)) needs no grid argument
+whole-grid change = new grid: Map.new(grid, fn {pos, ch} -> {pos, f.(ch)} end) / Map.put(grid, pos, ch) / Enum.reduce
+  repeat until nothing changes: g2 = pass(g); if g2 == g, do: g, else: settle(g2)    (maps compare with ==)
+defstruct [:ch, :pos]        inside a module: %Tile{ch: "F"}; a map with fixed keys, t.ch; update %{t | ch: "7"}
   MapSet has NO guaranteed order (small ones only look sorted); no ordered set in Elixir's stdlib
   insertion order: carry a list too ([x | path], Enum.reverse to print) next to the MapSet used for "in"
   sorted order: Enum.sort(set) when needed, or Erlang's :gb_sets
@@ -301,6 +347,8 @@ case x do
   n when n > 9 -> ...        guards work on case clauses too
 end
 if cond, do: a, else: b      one-line form
+cond do a < b -> ...; true -> ... end    no subject, each clause is a boolean test; case ALWAYS needs one: case x do
+  "misplaced operator ->" = clauses where none are allowed, e.g. "case do" without a subject (meant cond)
 for x <- list, do: f(x)      loop over a list; returns a list of the results
 for a <- as, b <- bs, do: {a, b}    several generators = nested loops (every combination)
 for x <- xs, x > 2, do: x    a boolean expression between the commas is a filter
@@ -316,9 +364,19 @@ defmodule Day03 do ... end   works in a .exs too; call as Day03.solve(x), no dot
 def f(x), do: x + 1          public; defp = private to the module
   a module can't see script variables outside it: pass them in as arguments
 def f(x, pos \\ 1)           default argument: f(x) calls f(x, 1); defines both f/1 and f/2
+def f(:up), do: :down        one-liner needs BOTH the comma and the colon: ", do:" (it is a keyword argument)
+  "unexpected reserved word: do" = wrote "do :down"; without the colon do starts a block that needs end
+%{:up => 1} or %{up: 1}      map literal: => for any key, key: shorthand for atom keys; = inside %{} is a syntax error
+{x, y}                       2-tuple pattern; {{x, y}, v} for a map entry with a tuple key; {{c}, v} would be a 1-tuple
 Day06.build_graph(x)         call another module's def by full name: no import needed (defp can't be called)
 import Day06, only: [build_graph: 1]   optional, inside defmodule: call it as plain build_graph(x)
 alias Some.Long.Name, as: N  optional: shorter module name, N.f(x)
+own helpers: lib/util.ex (module Util); import Util in a day module, then lines(input) = split on \r\n or \n, no empties
+  add a helper: a new def in lib/util.ex; "unused import Util" warning = the module calls none of them yet
+  map |> print_map("label")    Util: print a %{{x, y} => char} grid row by row, returns the map (use mid-pipeline)
+  a local def/defp with the same name as an imported function is a compile error: keep it in one place
+{xs, ys} = Enum.unzip(pairs) list of {a, b} -> two lists; Enum.min(list) / Enum.max(list) raise on []
+def f(m) when map_size(m) == 0   empty-map guard (%{} as a pattern matches ANY map)
   in a .exs runner every module file must be loaded first: one Code.require_file per file
   wrong arity on a def call inside its module = COMPILE error (undefined function f/3),
   reported before anything runs; a wrong-arity fn call only fails at runtime when reached
@@ -356,3 +414,41 @@ def go(list, acc \\ 0)       default argument: callers may leave it out
 <<"#", rest::binary>> = "#.."            same head/tail trick on a string; rest = ".."
 <<ch, rest::binary>>         ch = first byte as an integer (?# is the code of "#")
 Enum.map/filter/reduce are this recursion pre-written; for is sugar over them
+
+SYMBOLS (what each one means, by where it stands)
+-------------------------------------------------
+#          comment to the end of the line
+#{x}       inside "..." / heredoc / ~s / ~r: interpolation (so a literal # followed by { needs \#{)
+?          name suffix: f? returns true/false (convention only)     ?a #=> 97: code of one char     in a regex: 0 or 1
+           no symbol or suffix for "returns a function": only a @spec shows it, as (arg_type -> result_type)
+             @spec adder(integer) :: (integer -> integer)     optional line above the def; checked by Dialyzer, not the compiler
+!          name suffix: f! raises instead of returning :error/nil   !x: not, for any truthy value   != / !==: not equal
+_          in a pattern: ignore this value; _name: ignored but documented; 1_000: digit separator
+           leading _ on a variable or argument also silences the "unused variable" warning
+^x         pin: match against x's existing value instead of rebinding it
+=          match, not assignment: the left side is a pattern; {a, b} = {1, 2}
+==  ===    equal; === is strict about int vs float: 1 == 1.0 true, 1 === 1.0 false
+=~         "abc" =~ ~r/b/  #=> true     string matches regex (or contains a string)
+=>         key => value in a map literal or map pattern (any key type); not >=
+->         clause arrow: pattern -> body in fn / case / cond / with
+<-         generator: for x <- list; with {:ok, v} <- f(x)
+|>         pipe: left value becomes the FIRST argument of the right call
+|          [h | t] head and rest;  %{m | k: v} update an existing key;  a | b in a regex or typespec: either
+||  &&     or / and for any truthy value, return one of the operands: nil || 5 #=> 5 (default idiom)
+or and not same, but the left side must be a real true/false
+&          capture: &(&1 + 1), &String.length/1; &1 &2 are its arguments
+f/1        name/arity: how a function is named in docs, errors and captures; f/1 and f/2 are different functions
+@name      module attribute (compile-time constant); @doc / @moduledoc are documentation
+:name      atom;  name: value is keyword/atom-key shorthand (trim: true, %{a: 1}, ", do:")
+:math.sqrt :module = an Erlang module, called without a capital name
+::         type or size of a piece in a binary pattern: <<ch, rest::binary>>; also in typespecs
+.          Mod.f(x) module call;  fun.(x) calls an anonymous function;  m.key atom-key access, raises if missing
+..         range 1..5;  ..// with a step: 1..10//2, 5..1//-1
+<>         string concatenation, also as a pattern with a literal prefix: "*" <> rest
+++  --     list concatenation / remove the right side's elements once each
+<< >>      binary (raw bytes); a string is one: <<104, 105>> == "hi"
+%{}        map;  %Name{} struct;  {} tuple;  [] list;  [a: 1] keyword list
+~          sigil: ~r/regex/ ~w(word list) ~s(string with "quotes") ~c"charlist"; capital letter (~S, ~R) = no interpolation or escapes
+"a"  'a'   "a" is a string; 'a' is a CHARLIST (list of codes, same as ~c"a"): Erlang functions want these, almost nothing else
+\\         default argument: def f(x, n \\ 1);  a single \ escapes inside a string: "\n" "\""
+;          separates two expressions on one line (same as a newline); used in one-line fn clauses: fn 1 -> :a; _ -> :b end
