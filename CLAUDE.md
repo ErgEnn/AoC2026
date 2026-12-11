@@ -2,6 +2,7 @@
 
 I am learning Elixir as a new language by solving Advent of Code 2026 day by day.
 Each day lives in `aoc2026_NN/`: the solution module in `day_NN.ex` (compiled by the root `mix.exs` so ElixirLS shows errors), the tests and runner in `day_NN.exs`, and the real input in `input.txt` next to them. Days 1 and 2 are single `.exs` scripts.
+Shared helpers live in `lib/util.ex` (module `Util`, e.g. `Util.lines/1`). From day 9 on, every new day's modules `import Util` and every runner starts with `Code.require_file("../lib/util.ex", __DIR__)`.
 
 ## How to help
 
